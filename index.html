@@ -257,12 +257,12 @@ $('#sound').onclick=()=>{
  mutedFallback=false
 }
 function onYouTubeIframeAPIReady(){
-player=new YT.Player('player',{videoId:shows[0][0],playerVars:{origin:location.origin,playsinline:1,rel:0,playlist:shows.slice(1).map(s=>s[0]).join(',')},events:{
+player=new YT.Player('player',{videoId:shows[0][0],playerVars:{origin:location.origin,playsinline:1,rel:0},events:{
 onReady(){
  ready=true
  player.setLoop(loop)
  if(wanted)select(current)
- else if(!sameQueue())player.cuePlaylist(ids(),0)
+ else player.cuePlaylist(ids(),0)
 },
 onStateChange(e){
  if(!wanted||!ready)return
