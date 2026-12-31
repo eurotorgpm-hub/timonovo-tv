@@ -24,7 +24,7 @@
 <header><div class="logo"><span class="flake">❄</span>Тимоново <b>ТВ</b></div><div class="row"><span id="date" class="muted"></span><time></time></div></header>
 <noscript>Для просмотра включите JavaScript в браузере.</noscript><main><section>
 <div class="screen"><div id="player"></div><div class="hero"><canvas width="1600" height="900"></canvas><div style="position:relative"><div class="tag">НОВОГОДНИЙ КАНАЛ</div><h1>С Новым<br><em>годом!</em></h1><button class="play"><span>▶</span>Смотреть эфир</button></div></div></div>
-<p id="notice" role="status"></p>
+<button hidden id="sound" style="background:#215389;border-radius:20px;padding:10px 18px;margin-top:12px">Включить звук</button><p id="notice" role="status"></p>
 <div class="row info"><div aria-live="polite"><div class="label">СЕЙЧАС В ПРОГРАММЕ</div><h2></h2><div class="muted" id="meta"></div></div>
 <div class="controls"><button id="prev" title="Предыдущий выпуск"><svg viewBox="0 0 24 24"><path d="M5 5h2v14H5zM19 5v14L8 12z"/></svg></button><button id="next" title="Следующий выпуск"><svg viewBox="0 0 24 24"><path d="M17 5h2v14h-2zM5 5v14l11-7z"/></svg></button></div></div>
 </section>
@@ -51,10 +51,10 @@ const $=s=>document.querySelector(s), shows=[
   "Киножурнал"
  ],
  [
-  "oy90dv-thsk",
-  "Закусочные ёлки",
-  2016,
-  "Праздничный стол"
+  "nn2h3_aH3vo",
+  "Кот Саймона и ёлка",
+  2010,
+  "Мультфильм"
  ],
  [
   "j70SqoTPO7E",
@@ -63,22 +63,22 @@ const $=s=>document.querySelector(s), shows=[
   "Реклама"
  ],
  [
-  "ZVn6xj2lS9o",
-  "Новогодний прогноз погоды",
+  "IAVaoLi9kiE",
+  "Чай вдвоём — Новогодний поцелуй",
   2013,
-  "Репортаж"
- ],
- [
-  "ddEEBXSv_b0",
-  "Фиксипелки — Под Новый год",
-  2011,
   "Клип"
  ],
  [
-  "562G8RNKaVk",
-  "КВН. Парень и девушка на Новый год",
-  2012,
-  "Миниатюра"
+  "ygumXY1ocHc",
+  "Ералаш № 258. В лесу родилась ёлочка",
+  2015,
+  "Киножурнал"
+ ],
+ [
+  "TN4BiZXphds",
+  "Миньоны поздравляют с праздниками",
+  2014,
+  "Мультфильм"
  ],
  [
   "d0bbTw81pgQ",
@@ -117,10 +117,10 @@ const $=s=>document.querySelector(s), shows=[
   "Эксперименты"
  ],
  [
-  "v1tcmV6MqD4",
-  "Семён Слепаков — Новый год",
-  2011,
-  "Клип"
+  "vPS4AGkIVmw",
+  "Новый год по-нашему. Песня про аську",
+  2010,
+  "Пародия"
  ],
  [
   "1byQn6O1ZXI",
@@ -135,10 +135,10 @@ const $=s=>document.querySelector(s), shows=[
   "Мультфильм"
  ],
  [
-  "89-M2xghl08",
-  "КВН. Новогоднее обращение",
-  2010,
-  "Пародия"
+  "j1ys-DCNBpk",
+  "Фабрика — Новогодняя ночь",
+  2009,
+  "Клип"
  ],
  [
   "LukqnxFjfxU",
@@ -153,27 +153,27 @@ const $=s=>document.querySelector(s), shows=[
   "Реклама"
  ],
  [
-  "s-gpjV2ASbA",
-  "Новогоднее обращение президента",
-  2015,
-  "Архивный эфир"
+  "9GYbnREDGTo",
+  "Смешарики. Плюс снег, минус ёлка",
+  2011,
+  "Мультфильм"
  ],
  [
-  "uugHF7ojNBg",
-  "Салют на Красной площади",
+  "iccscUFY860",
+  "Пингвин Монти",
   2014,
-  "Полночь в Москве"
+  "Реклама"
  ],
  [
-  "m_-u4cGtvlU",
-  "Вечерний квартал — Жизнь наша временна",
-  2016,
+  "yuhrOkaV8O4",
+  "Disney Junior — Magical Holidays",
+  2014,
   "Клип"
  ]
 ]
 function clock(){let d=new Date();$('time').textContent=d.toLocaleTimeString('ru-RU');$('#date').textContent=d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'long'})}
 clock();setInterval(clock,1000)
-let failures=0,skipTimer;let current=0,player,ready=false,wanted=false,loop=true,timeout
+let failures=0,skipTimer,resumeTimer,mutedFallback=false;let current=0,player,ready=false,wanted=false,loop=true,timeout
 const list=$('.list'),hero=$('.hero'),note=$('#notice')
 const items=shows.map(([id,title,year,type],i)=>{
 let b=document.createElement('button')
@@ -194,10 +194,19 @@ musicOnly=!musicOnly
 $('#music').setAttribute('aria-pressed',musicOnly)
 $('#count').textContent=musicOnly?'Клипы · '+clips.length:'Программа · '+shows.length
 items.forEach((b,i)=>b.hidden=musicOnly&&!clips.includes(i))
-select(musicOnly&&!clips.includes(current)?clips[0]:current,wanted&&musicOnly&&!clips.includes(current))
+const pos=lineup().includes(current)?current:lineup()[0]
+const offset=ready&&pos===current?player.getCurrentTime():0
+select(pos,false)
+if(ready){
+  if(wanted)player.loadPlaylist(ids(),lineup().indexOf(pos),offset)
+  else player.cuePlaylist(ids(),0)
+  player.setLoop(loop)
 }
+}
+function ids(){return lineup().map(i=>shows[i][0])}
+function sameQueue(){return (player.getPlaylist()||[]).join(',')===ids().join(',')}
 function select(i,start=true){
-clearTimeout(skipTimer);current=(i+shows.length)%shows.length
+clearTimeout(resumeTimer);clearTimeout(skipTimer);current=(i+shows.length)%shows.length
 let [id,title,year,type]=shows[current]
 $('h2').textContent=title;$('#meta').textContent=year+' · '+type+'　 /　'+(lineup().indexOf(current)+1)+' из '+lineup().length
 items.forEach((b,j)=>{b.classList.toggle('on',j===current);b.setAttribute('aria-current',j===current?'true':'false')})
@@ -211,23 +220,84 @@ if(!start)return
 wanted=true
 if(!ready){note.textContent='Подключаемся к YouTube…';clearTimeout(timeout);timeout=setTimeout(()=>{if(!ready)note.textContent='Нет связи с YouTube. Проверьте подключение и обновите страницу.'},10000);return}
 hero.hidden=true;note.textContent=''
-if(player.getVideoUrl().includes(id) && player.getPlayerState()===-1)player.playVideo();else player.loadVideoById(id)
+const index=lineup().indexOf(i)
+if(!sameQueue())player.loadPlaylist(ids(),index)
+else if(player.getPlaylistIndex()===index && [-1,5,2].includes(player.getPlayerState()))player.playVideo()
+else player.playVideoAt(index)
+player.setLoop(loop)
+
 }
 $('.play').onclick=()=>select(current)
 $('#prev').onclick=()=>step(-1)
 $('#next').onclick=()=>step(1)
-$('#loop').onclick=e=>{loop=!loop;e.currentTarget.setAttribute('aria-pressed',loop)}
+$('#loop').onclick=e=>{loop=!loop;if(ready)player.setLoop(loop);e.currentTarget.setAttribute('aria-pressed',loop)}
 select(0,false)
+
+function sync(){
+ const index=player.getPlaylistIndex()
+ if(index<0||!sameQueue())return
+ const target=lineup()[index]
+ if(target!==undefined&&target!==current)select(target,false)
+}
+function resumeMuted(){
+ if(!wanted||player.getPlayerState()===1||document.hidden)return
+ if(mutedFallback||player.isMuted()){
+   note.textContent='Браузер приостановил эфир. Нажмите ▶ в плеере.'
+   return
+ }
+ mutedFallback=true
+ player.mute()
+ $('#sound').hidden=false
+ player.playVideo()
+}
+$('#sound').onclick=()=>{
+ player.unMute()
+ if(player.getPlayerState()!==1)player.playVideo()
+ $('#sound').hidden=true
+ mutedFallback=false
+}
 function onYouTubeIframeAPIReady(){
-player=new YT.Player('player',{videoId:shows[0][0],playerVars:{origin:location.origin,playsinline:1,rel:0},events:{
-onReady(){ready=true;if(wanted)select(current)},
-onStateChange(e){if(e.data===0&&wanted)step(1,true);if(e.data===1){failures=0;clearTimeout(skipTimer);note.textContent=''}},
-onAutoplayBlocked(){if(!wanted)return;note.textContent='Нажмите ▶ в плеере для продолжения.'},
-onError(e){if(!wanted)return;clearTimeout(skipTimer);if(e.data===153){note.textContent='YouTube не получил адрес страницы. Откройте ссылку в обычном браузере.';return}
-if(++failures<lineup().length&&(loop||current!==lineup().at(-1))){
-note.textContent='Этот ролик недоступен. Через 3 секунды продолжим эфир.'
-clearTimeout(skipTimer);skipTimer=setTimeout(()=>step(1,true),3000);return}
-failures=0;note.textContent='YouTube не смог воспроизвести выпуск. Выберите другую передачу или нажмите «Следующий выпуск».'}
+player=new YT.Player('player',{videoId:shows[0][0],playerVars:{origin:location.origin,playsinline:1,rel:0,playlist:shows.slice(1).map(s=>s[0]).join(',')},events:{
+onReady(){
+ ready=true
+ player.setLoop(loop)
+ if(wanted)select(current)
+ else if(!sameQueue())player.cuePlaylist(ids(),0)
+},
+onStateChange(e){
+ if(!wanted||!ready)return
+ clearTimeout(resumeTimer)
+ if(e.data===0){
+   // Let the embedded queue advance. Recover only if it stays on the ended item.
+   const finished=current
+   resumeTimer=setTimeout(()=>{
+     if(current===finished&&player.getPlayerState()===0)step(1,true)
+   },2200)
+   return
+ }
+ if(e.data===1||e.data===3||e.data===-1)sync()
+ if(e.data===1){
+   failures=0;clearTimeout(skipTimer);note.textContent=''
+   if(!player.isMuted()){mutedFallback=false;$('#sound').hidden=true}
+ }
+ if(e.data===-1||e.data===5){
+   resumeTimer=setTimeout(()=>{
+     if(!document.hidden&&[-1,5].includes(player.getPlayerState()))player.playVideo()
+   },3500)
+ }
+},
+onAutoplayBlocked:resumeMuted,
+onError(e){
+ if(!wanted||!ready)return
+ clearTimeout(skipTimer);clearTimeout(resumeTimer);sync()
+ if(e.data===153){note.textContent='YouTube не получил адрес страницы. Откройте ссылку в обычном браузере.';return}
+ if(++failures<lineup().length&&(loop||current!==lineup().at(-1))){
+  note.textContent='Этот ролик недоступен. Продолжим эфир со следующего.'
+  const failed=current
+  skipTimer=setTimeout(()=>{if(current===failed)step(1,true)},3000);return
+ }
+ failures=0;note.textContent='YouTube не смог воспроизвести выпуск. Выберите другую передачу.'
+}
 }})
 }
 {let script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';document.head.append(script)}
